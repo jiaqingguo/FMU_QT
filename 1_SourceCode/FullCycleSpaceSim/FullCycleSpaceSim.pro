@@ -67,8 +67,8 @@ win32:CONFIG(release, debug|release): LIBS += -L$$PWD/fmu/lib/ -lfmi4cpp
 else:win32:CONFIG(debug, debug|release): LIBS += -L$$PWD/fmu/lib/ -lfmi4cppd
 else:unix: LIBS += -L$$PWD/fmu/lib/ -lfmi4cpp
 
-# QCustomPlot debug lib
-win32:CONFIG(debug, debug|release): LIBS += -L$$PWD/QCustomPlot/lib/ -lQCustomPlot
+# QCustomPlot lib（release 版）
+win32: LIBS += -L$$PWD/QCustomPlot/lib/ -lQCustomPlot
 
 INCLUDEPATH += $$PWD/fmu/include \
                $$PWD/QCustomPlot/include
