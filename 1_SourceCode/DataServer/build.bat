@@ -3,6 +3,7 @@ rem =====================================================================
 rem  DataServer 一键编译脚本（Release / x64 / MSVC v142）
 rem  步骤：1) qmake 生成 VS 工程   2) MSBuild 编译 Release
 rem        3) 拷贝 SoftData 内容到 exe 目录
+rem        4) 拷贝运行依赖 DLL（Qt 模块、平台插件、VC 运行库，仅 release 版）
 rem  说明：脚本以自身所在目录为工程根目录，双击或在命令行运行均可
 rem =====================================================================
 setlocal
@@ -21,12 +22,15 @@ set "PROJ_DIR=%~dp0"
 set "BUILD_DIR=%PROJ_DIR%build_vs"
 set "OUT_DIR=%BUILD_DIR%\release"
 
+rem 运行依赖 DLL 集中存放目录（仅拷贝 release 版依赖项）
+set "DEP_DIR=%PROJ_DIR%..\二进制文件"
+
 echo ============================================================
 echo  开始构建 DataServer（Release / x64）
 echo ============================================================
 
 rem ---------- 第 1 步：生成 VS 工程 ----------
-echo [1/3] 生成 VS 工程到 build_vs ...
+echo [1/4] 生成 VS 工程到 build_vs ...
 if not exist "%BUILD_DIR%" mkdir "%BUILD_DIR%"
 pushd "%BUILD_DIR%"
 "%QMAKE%" -tp vc "..\DataServer.pro"
@@ -34,18 +38,35 @@ if errorlevel 1 goto :error
 popd
 
 rem ---------- 第 2 步：MSBuild 编译 Release ----------
-echo [2/3] 编译 Release 版本 ...
+echo [2/4] 编译 Release 版本 ...
 "%MSBUILD%" "%BUILD_DIR%\DataServer.vcxproj" -p:Configuration=Release -p:Platform=x64 -p:PlatformToolset=v143 -p:WindowsTargetPlatformVersion=%SDKVER% -m -nologo -v:m
 if errorlevel 1 goto :error
 
 if not exist "%OUT_DIR%\DataServer.exe" goto :error
 
 rem ---------- 第 3 步：拷贝 SoftData 内容到 exe 目录 ----------
-echo [3/3] 拷贝 SoftData 内容到 exe 目录 ...
+echo [3/4] 拷贝 SoftData 内容到 exe 目录 ...
 if exist "%PROJ_DIR%SoftData" xcopy /E /I /Y "%PROJ_DIR%SoftData\*" "%OUT_DIR%\" >nul
+
+rem ---------- 第 4 步：拷贝运行依赖 DLL（release 版）到 exe 目录 ----------
+echo [4/4] 拷贝运行依赖 DLL（Qt 模块、平台插件、VC 运行库）...
+for %%d in (Qt5Core.dll Qt5Gui.dll Qt5Network.dll Qt5Widgets.dll msvcp140.dll vcruntime140.dll vcruntime140_1.dll) do (
+    if not exist "%DEP_DIR%\%%d" (
+        echo   警告：%DEP_DIR%\%%d 不存在，未拷贝
+    ) else (
+        copy /Y "%DEP_DIR%\%%d" "%OUT_DIR%\" >nul
+    )
+)
+if exist "%DEP_DIR%\platforms\qwindows.dll" (
+    if not exist "%OUT_DIR%\platforms" mkdir "%OUT_DIR%\platforms"
+    copy /Y "%DEP_DIR%\platforms\qwindows.dll" "%OUT_DIR%\platforms\" >nul
+) else (
+    echo   警告：%DEP_DIR%\platforms\qwindows.dll 不存在，未拷贝
+)
+
 echo ============================================================
 echo  构建完成：%OUT_DIR%\DataServer.exe
-echo  （未部署 Qt 运行库：运行 exe 需将 Qt 的 bin 目录加入 PATH）
+echo  （已部署 Qt 运行库、平台插件及 VC 运行库（release 版））
 echo ============================================================
 pause
 exit /b 0
